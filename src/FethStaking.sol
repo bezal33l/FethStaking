@@ -17,6 +17,7 @@ contract FethStaking {
         uint256 stakedBalance;
         uint256 lastStakeTime;
         uint256 pendingClaim;
+        uint256 accumulatedStakingDuration;
     }
 
     mapping(address => StakerInfo) public userInfo;
@@ -37,11 +38,8 @@ contract FethStaking {
         require(amount > 0, "Cannot stake 0");
         
         userInfo[msg.sender].stakedBalance += amount;
-        if(userInfo[msg.sender].lastStakeTime == 0){
-            userInfo[msg.sender].lastStakeTime = block.timestamp;
-        }else{
-            userInfo[msg.sender].lastStakeTime += block.timestamp - userInfo[msg.sender].lastStakeTime;
-        }
+
+        _updateStakingDuration(msg.sender);
         
         
         require(
@@ -62,6 +60,8 @@ contract FethStaking {
         
         userInfo[msg.sender].stakedBalance -= amount;
         userInfo[msg.sender].pendingClaim = getClaimAmount(msg.sender);
+
+        _updateStakingDuration(msg.sender);
         
         require(Feth.transfer(msg.sender, amount), "Transfer failed");
         
@@ -85,5 +85,17 @@ contract FethStaking {
         uint256 stakedPeriod = block.timestamp - userInfo[staker].lastStakeTime;
         uint256 claimAmount = (userInfo[staker].stakedBalance * stakedPeriod) / rewardRate;
         return claimAmount;
+    }
+
+
+    function _updateStakingDuration(address user) internal {
+    
+        if (userInfo[user].lastStakeTime == 0) {
+            userInfo[user].lastStakeTime = block.timestamp;
+        } else {
+            uint256 timeElapsed = block.timestamp - userInfo[user].lastStakeTime;
+            userInfo[user].accumulatedStakingDuration += timeElapsed;
+            userInfo[user].lastStakeTime = block.timestamp;
+        }
     }
 }
